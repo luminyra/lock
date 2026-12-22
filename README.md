@@ -235,7 +235,7 @@ The time of a lease counts from the moment *before* the request was sent, on the
 
 The two clocks only need to run at about the same speed. Where the monotonic clock stands still while the machine sleeps, as on Linux and macOS, a holder that wakes up believes in its lease until the next renewal fails, which is one more reason for the fence.
 
-The SQL store takes a name in a single statement, `INSERT ... ON CONFLICT DO UPDATE ... WHERE` expired, with `clock_timestamp()` evaluated after any wait for the row; a contender that finds the name held only reads. The Redis store runs Lua scripts on one hash per name. The NATS store reads the key from the stream's leader and writes it with a compare-and-set on its revision and a TTL on the message.
+The SQL store takes a name in a single statement, `INSERT ... ON CONFLICT DO UPDATE ... WHERE` expired, with `clock_timestamp()` evaluated after any wait for the row; on PostgreSQL, a contender that finds the name held only reads. The Redis store runs Lua scripts on one hash per name. The NATS store reads the key from the stream's leader and writes it with a compare-and-set on its revision and a TTL on the message.
 
 ## API at a glance
 
