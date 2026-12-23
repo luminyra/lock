@@ -79,10 +79,10 @@ The [test suite](integration/sqlite_test.go) plays this through with a process t
 ## Install
 
 ```sh
-go get github.com/luminyra/lock@main
+go get github.com/luminyra/lock
 ```
 
-There is no tagged version yet, so this installs the main branch. The root module imports only the standard library; you bring the `database/sql` driver. The stores for Redis and NATS are modules of their own, `github.com/luminyra/lock/redis` and `github.com/luminyra/lock/nats`, so that you download their clients only if you use them. Until the first tagged version, a module that uses one of them also needs `go mod edit -replace github.com/luminyra/lock=github.com/luminyra/lock@main` before the `go get`. Requires Go 1.27 or later.
+The root module imports only the standard library; you bring the `database/sql` driver. The stores for Redis and NATS are modules of their own, `github.com/luminyra/lock/redis` and `github.com/luminyra/lock/nats`, so that you download their clients only if you use them. Requires Go 1.27 or later.
 
 ## Getting started
 
