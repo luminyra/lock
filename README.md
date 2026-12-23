@@ -190,7 +190,7 @@ Stop using the number when `lease.Context().Done()` is closed, and call `lease.R
 | `Poll` | 1 s | the longest pause between attempts of a waiting contender |
 | `OnError` | `slog.Default` | receives errors that the client handles itself, such as a renewal it will retry |
 
-A lease is renewed every third of `TTL - Margin`, and after a failure four times as often, so with the defaults it survives a store that is away for 16 seconds. A shorter TTL frees the names of crashed holders sooner and tolerates less. Waiting contenders poll: they are served in no particular order, and each costs the store a small query per `Poll`.
+A lease is renewed every third of `TTL - Margin`, and after a failure four times as often, so with the defaults it survives a store that refuses calls or leaves them hanging for 14 seconds. Each try may take a sixth of `TTL - Margin`, 4 seconds with the defaults, so three tries fit even if all of them hang. A shorter TTL frees the names of crashed holders sooner and tolerates less. Waiting contenders poll: they are served in no particular order, and each costs the store a small query per `Poll`.
 
 ## Stores
 

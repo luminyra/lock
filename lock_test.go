@@ -413,6 +413,103 @@ func TestRenewalRecovers(t *testing.T) {
 	})
 }
 
+// Three renewals in a row may hang until they time out before the lease ends,
+// also when the last good request was slow.
+func TestRenewalHangs(t *testing.T) {
+	slow := func(d time.Duration) func(context.Context, func() error) error {
+		return func(ctx context.Context, do func() error) error {
+			select {
+			case <-time.After(d):
+				return do()
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+	for _, tt := range []struct {
+		name           string
+		acquire, renew func(context.Context, func() error) error // before the store hangs
+	}{
+		{"after acquiring", nil, nil},
+		{"after acquiring slowly", slow(7900 * time.Millisecond), nil},
+		{"after renewing slowly", nil, slow(3900 * time.Millisecond)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &faulty{acquire: tt.acquire}
+				c := newClient(t, s, lock.Config{TTL: 30 * time.Second, OnError: func(string, error) {}})
+				timeouts, good := 0, tt.renew != nil
+				s.set(&s.renew, func(ctx context.Context, do func() error) error {
+					if good {
+						good = false
+						return tt.renew(ctx, do)
+					}
+					<-ctx.Done()
+					if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+						timeouts++ // rather than cut off by the end of the lease
+					}
+					return ctx.Err()
+				})
+				l := tryLock(t, c, "a")
+				<-l.Context().Done()
+				synctest.Wait()
+				if timeouts < 3 {
+					t.Errorf("%d renewals had their full time, want 3", timeouts)
+				}
+				release(t, l)
+			})
+		})
+	}
+}
+
+// A lease survives a store that is away for 14 of its 24 seconds, even if the
+// outage starts at the worst moment: right before a renewal.
+func TestRenewalOutage(t *testing.T) {
+	for name, fault := range map[string]func(context.Context, func() error) error{
+		"down": down, "reply lost": replyLost, "hang": hang,
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &faulty{}
+				c := newClient(t, s, lock.Config{TTL: 30 * time.Second, OnError: func(string, error) {}})
+				var began time.Time
+				s.set(&s.renew, func(ctx context.Context, do func() error) error {
+					if began.IsZero() {
+						began = time.Now()
+					}
+					if time.Since(began) < 14*time.Second {
+						return fault(ctx, do)
+					}
+					return do()
+				})
+				l := tryLock(t, c, "a")
+				time.Sleep(time.Minute)
+				if !l.Held() {
+					t.Error(context.Cause(l.Context()))
+				}
+				release(t, l)
+			})
+		})
+	}
+}
+
+// A lease that took long to acquire is renewed before the little time it has
+// left is over.
+func TestRenewalAfterSlowAcquire(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &faulty{acquire: func(_ context.Context, do func() error) error {
+			time.Sleep(23 * time.Second)
+			return do()
+		}}
+		l := tryLock(t, newClient(t, s, lock.Config{TTL: 30 * time.Second}), "a")
+		time.Sleep(time.Minute)
+		if !l.Held() {
+			t.Error(context.Cause(l.Context()))
+		}
+		release(t, l)
+	})
+}
+
 // A store that says the lease is gone ends it at once.
 func TestRenewalRefused(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

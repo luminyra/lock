@@ -161,9 +161,14 @@ func (l *Lease) extend(start time.Time) bool {
 // renew renews the lease until it ends.
 func (l *Lease) renew() {
 	defer close(l.idle)
-	// Three tries fit into the proven time even if each of them hangs.
+	// A lease is renewed a third into its proven time, counted like that time
+	// from before the last confirmed request. Three tries then fit into the
+	// rest even if each of them hangs: 1/3 + 3 timeouts of 1/6 + 2 pauses of
+	// 1/24 is 11/12. Only an acquisition that took longer than a third
+	// leaves less.
 	every := l.client.usable / 3
-	pause := every
+	timeout := every / 2
+	pause := max(every-time.Since(l.until.Add(-l.client.usable)), 0)
 	for {
 		// Leases taken together should not be renewed together.
 		sleep(l.ctx, pause-mathrand.N(pause/8+1))
@@ -171,7 +176,7 @@ func (l *Lease) renew() {
 			return
 		}
 		start := time.Now()
-		ctx, cancel := context.WithTimeout(l.ctx, every)
+		ctx, cancel := context.WithTimeout(l.ctx, timeout)
 		err := l.client.store.Renew(ctx, l.name, l.owner, l.client.ttl)
 		cancel()
 		switch {
@@ -180,7 +185,7 @@ func (l *Lease) renew() {
 				l.lose(nil)
 				return
 			}
-			pause = max(every-time.Since(start), every/4)
+			pause = max(every-time.Since(start), 0)
 		case errors.Is(err, ErrLost):
 			l.lose(err)
 			return
@@ -194,7 +199,8 @@ func (l *Lease) renew() {
 			l.last = err
 			l.mu.Unlock()
 			l.client.onError(l.name, err)
-			pause = every / 4
+			// A try that hung has used up its pause, or most of it.
+			pause = max(every/4-time.Since(start), every/8)
 		}
 	}
 }
