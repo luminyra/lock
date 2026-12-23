@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [nats 0.1.0, redis 0.1.0] - 2026-12-23
+
+Released as `nats/v0.1.0`, `redis/v0.1.0`.
+
 ### Added
 
 - Module `redis`: a store on Redis with atomic Lua scripts, whose tokens keep rising with the server's clock when data is lost.

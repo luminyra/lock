@@ -2,10 +2,8 @@ module github.com/luminyra/lock/redis
 
 go 1.27
 
-replace github.com/luminyra/lock => ../
-
 require (
-	github.com/luminyra/lock v0.0.0
+	github.com/luminyra/lock v0.1.0
 	github.com/redis/go-redis/v9 v9.24.1
 )
 
