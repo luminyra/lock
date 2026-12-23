@@ -1,3 +1,5 @@
+<img align="right" src="https://images.luminyra.dev/luminyra/github/lock/logo-v6.webp" alt="A boat waiting at a wooden canal lock." width="96" height="96">
+
 # lock
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/luminyra/lock.svg)](https://pkg.go.dev/github.com/luminyra/lock)
@@ -11,6 +13,8 @@ lock holds named locks across processes: one replica runs the nightly report, on
 - **Fencing tokens.** Every lease on a name carries a higher number than all earlier ones. The database or service behind the lock compares it and refuses a holder that was suspended and came back late, which no lock service can prevent by itself.
 - **The store you already have.** PostgreSQL or SQLite through `database/sql`, Redis, or NATS JetStream, all behind a three-method interface and one contract test suite. The root module has no dependencies.
 - **Safe when things fail.** Time is counted on the local monotonic clock from the last request the store confirmed. Wall clocks of different machines are never compared, a renewal with an unknown outcome does not count, and releasing never frees another holder's lock.
+
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/lock/cover.webp" alt="A red boat waits behind closed wooden gates in a narrow canal." width="640"></p>
 
 ## Contents
 
@@ -65,6 +69,10 @@ UPDATE reports SET body = $1, fence = $2 WHERE id = $3 AND fence <= $2;
 If an update changes no row, a later holder has been there: stop. The first statement matters when the new holder reads before it writes. Until the fence is raised, a write by the former holder still goes through, and the new one may have read the old state already.
 
 A service that is not a database can do the same with a number it keeps. One that can compare nothing, such as an e-mail provider, can at best be given an idempotency key. If you cannot check the token, treat the lock as an optimization: it makes two workers on one task rare, not impossible.
+
+In the [runnable example](example_test.go), the two holders get tokens 1 and 2.
+
+<a href="https://images.luminyra.dev/luminyra/github/lock/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/lock/demo.webp" alt="The store accepts new with token 2 and rejects old with token 1. The report still contains new." width="960"></a>
 
 The [test suite](integration/sqlite_test.go) plays this through with a process that is really suspended (`TestSuspendedProcess`).
 
