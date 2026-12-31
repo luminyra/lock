@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [nats 0.1.1] - 2027-01-01
+
+Released as `nats/v0.1.1`.
+
+### Security
+
+- Module `nats` requires `klauspost/compress` v1.21.0. Versions before v1.20.2 can panic on malformed zstd frames.
+
 ## [nats 0.1.0, redis 0.1.0] - 2026-12-23
 
 Released as `nats/v0.1.0`, `redis/v0.1.0`.
